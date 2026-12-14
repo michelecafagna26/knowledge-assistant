@@ -256,6 +256,9 @@ For the full results see [8.rag.ipynb](8.rag.ipynb)
 **Answer equivalence**: Yes
 **Citation Support**: No
 
+
+More all examples computed on the test set see: `results/rag_evaluation_test.parquet`
+
 ## Final Architecture
 
 Below we show a schema of the end2end architecture of the Lngchain assistant.
@@ -335,6 +338,10 @@ The test metrics and plots above are saved in
 `results/rag_evaluation_test.parquet`. Input and output paths, model, and
 maximum judge-request concurrency can be overridden with CLI options;
 concurrency defaults to 50.
+
+## Examples
+
+See some examples here: [Examples.md](Examples.md)
 
 
 
