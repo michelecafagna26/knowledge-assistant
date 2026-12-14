@@ -1,5 +1,9 @@
 ## Examples
 
+Here we show some examples good/bad examples for a set of queries.
+
+For each query we show the gold answer and generated answer along side and explanation describing the differences.
+
 ## Good examples
 
 **1) Query** 
