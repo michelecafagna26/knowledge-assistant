@@ -37,9 +37,7 @@ text. Press `Ctrl+Q` to exit.
 
 ![CLI](results/imgs/cli.png)
 
-
 ---
-
 
 # Evaluation Report
 
@@ -249,13 +247,7 @@ For the full results see [8.rag.ipynb](8.rag.ipynb)
 
 ## Examples
 
-**Answer equivalence**: Yes
-**Citation Support**: Yes
-
-
-**Answer equivalence**: Yes
-**Citation Support**: No
-
+See some examples here: [Examples.md](Examples.md)
 
 More all examples computed on the test set see: `results/rag_evaluation_test.parquet`
 
@@ -340,11 +332,6 @@ The test metrics and plots above are saved in
 `results/rag_evaluation_test.parquet`. Input and output paths, model, and
 maximum judge-request concurrency can be overridden with CLI options;
 concurrency defaults to 50.
-
-## Examples
-
-See some examples here: [Examples.md](Examples.md)
-
 
 
 ## Results artifacts
