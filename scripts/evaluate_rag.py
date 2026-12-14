@@ -17,7 +17,7 @@ DEFAULT_ANSWERS_PATH = ROOT / "results" / "rag_answers_test.parquet"
 DEFAULT_QUERIES_PATH = ROOT / "data" / "queries_test.parquet"
 DEFAULT_CORPUS_PATH = ROOT / "data" / "corpus.parquet"
 DEFAULT_OUTPUT_PATH = ROOT / "results" / "rag_evaluation_test.parquet"
-DEFAULT_MODEL = "openai:gpt-6-terra"
+DEFAULT_MODEL = "openai:gpt-6.1-terra"
 DEFAULT_MAX_CONCURRENCY = 50
 
 ANSWER_EQUIVALENCE_INSTRUCTIONS = """
