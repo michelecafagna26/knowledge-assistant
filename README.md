@@ -1,4 +1,4 @@
-# Langchain Knowledge Assistant - Evaluation Report
+# Langchain Knowledge Assistant
 
 ## Summary
 
@@ -14,6 +14,34 @@ The final system develops along 3 steps:
 
 The final configuration, is the result of extensive experimentation with a variety of retrieval methods and embedding models. Each design choice is documented and grounded in experimental observations and results. In addition, we introduce a guardrail mechanism that routes each query according to its scope.
 
+## Interactive RAG CLI
+
+From the repository root, set `COHERE_API_KEY` for retrieval and
+`OPENAI_API_KEY` for reranking and answer generation, then launch the terminal
+app:
+
+```bash
+uv run python cli.py
+```
+
+The CLI requires `data/corpus.parquet` for document text and
+`results/faiss_indexes/cohere.index` for retrieval; both must be present at
+these paths. **You can download them from the link provided by email**
+
+Enter a LangChain question to retrieve and rerank context and generate a
+grounded answer. The multiline question box grows with its content; select
+**Ask** to submit. An elapsed-time timer runs until the query finishes. A
+Decisions API guardrail rejects queries outside the LangChain ecosystem before
+retrieval. Select a cited source in the right-hand panel to inspect its corpus
+text. Press `Ctrl+Q` to exit.
+
+![CLI](results/imgs/cli.png)
+
+
+---
+
+
+# Evaluation Report
 
 ## Dataset and method
 
@@ -238,7 +266,6 @@ This choice has been made taking into account, the context size consumed by the 
 ![Final architecture](results/imgs/rag_architecture.png)
 
 
-
 ## Other experiments and limitations
 
 - RAG answer correctness and citation support are measured on the 41-query
@@ -261,31 +288,25 @@ uv sync
 uv run jupyter lab
 ```
 
-Run `bm25.ipynb`, `embed_cohere.ipynb`, and `embed_openai.ipynb` to reproduce
-the retrieval baselines, then `rrf.ipynb` for fusion results. These notebooks
-use the saved embedding arrays in `data/embeddings/`. Regenerating embeddings
-requires the relevant provider credentials (`COHERE_API_KEY` and/or
-`OPENAI_API_KEY`).
+Regenerate embeddings with the provider scripts (requires the relevant
+`COHERE_API_KEY` and/or `OPENAI_API_KEY`):
+
+```bash
+uv run python scripts/embed_cohere.py --type corpus
+uv run python scripts/embed_cohere.py --type query
+uv run python scripts/embed_openai.py --type corpus
+uv run python scripts/embed_openai.py --type query
+```
+
+Then run `bm25.ipynb`, `embed_cohere.ipynb`, and `embed_openai.ipynb` to
+reproduce the retrieval baselines, followed by `rrf.ipynb` for fusion results.
+These notebooks use the saved embedding arrays in `data/embeddings/`.
 
 To reproduce the Decisions reranking comparison, set `OPENAI_API_KEY` in the
 notebook environment and run the cells in `llm_reranking.ipynb`. It saves
 completed query rankings after each request so an interrupted run can resume,
 including Decisions confidence values needed by `llm_rerank_calibrated`, then
 writes the aggregate metrics and comparison plot.
-
-Cohere embeddings can also be regenerated from the repository root with:
-
-```bash
-uv run python scripts/embed_cohere.py --type corpus
-uv run python scripts/embed_cohere.py --type query
-```
-
-OpenAI embeddings can be regenerated the same way:
-
-```bash
-uv run python scripts/embed_openai.py --type corpus
-uv run python scripts/embed_openai.py --type query
-```
 
 To evaluate the held-out test split, set `OPENAI_API_KEY` and run
 `llm_reranking_test.ipynb`. It validates the saved Cohere FAISS index, retrieves
@@ -315,28 +336,6 @@ The test metrics and plots above are saved in
 maximum judge-request concurrency can be overridden with CLI options;
 concurrency defaults to 50.
 
-## Interactive RAG CLI
-
-From the repository root, set `COHERE_API_KEY` for retrieval and
-`OPENAI_API_KEY` for reranking and answer generation, then launch the terminal
-app:
-
-```bash
-uv run python cli.py
-```
-
-The CLI requires `data/corpus.parquet` for document text and
-`results/faiss_indexes/cohere.index` for retrieval; both must be present at
-these paths.
-
-Enter a LangChain question to retrieve and rerank context and generate a
-grounded answer. The multiline question box grows with its content; select
-**Ask** to submit. An elapsed-time timer runs until the query finishes. A
-Decisions API guardrail rejects queries outside the LangChain ecosystem before
-retrieval. Select a cited source in the right-hand panel to inspect its corpus
-text. Press `Ctrl+Q` to exit.
-
-![CLI](results/imgs/cli.png)
 
 
 ## Results artifacts
