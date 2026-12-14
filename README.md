@@ -266,6 +266,8 @@ Below we show a schema of the end2end architecture of the Lngchain assistant.
 We gate the system with another decision model which acts as **guardrail** to quickly catch out-of-scope questions and preventing wasteful computation. At the bottom of the schema, there's an estimate of the execution required by each component. The slowest component is the LLM which generates the final answer, while the rest of the pipeline can be run in 1-2 seconds. This also motivates the the choice for the final number of document passed to the LLM context after reranking, which is set to 50.
 This choice has been made taking into account, the context size consumed by the document chunks (estimated 1k tokens in average), average number of relevant documents per query (~ 30) in relation to LLM latency.
 
+The end2end latency of the system is ~8-10 seconds in average. However with long queries we observed execution times going up to ~20 secs.
+
 ![Final architecture](results/imgs/rag_architecture.png)
 
 
