@@ -227,23 +227,15 @@ We evaluate the results measuring the following metrics
 
 | Measure | Result |
 | --- | ---: |
-| Agent marked enough information | 40/41 (97.6%) |
-| Answer equivalent to gold: yes | 25/41 (61.0%) |
-| Answer somewhat equivalent | 14/41 (34.1%) |
-| Answer not equivalent | 2/41 (4.9%) |
-| Queries with at least one relevant citation | 22/41 (53.7%) |
-| Cited document IDs in `relevant_ids` | 25/54 (46.3%) |
+| Agent marked enough information | 31/41 (97.6%) |
+| Answer equivalent to gold: yes | 26/41 (61.0%) |
+| Answer somewhat equivalent | 4/41 (34.1%) |
+| Answer not equivalent | 11/41 (4.9%) |
+| Queries with at least one relevant citation | 23/41 (53.7%) |
+| Cited document IDs in `relevant_ids` | 23/41 (57.5%) |
 
-The citation-support judge rated the 54 cited chunks as **yes** for 25,
-**somewhat** for 29, and **no** for 1. The table shows how query-level
-answer-equivalence ratings overlap with whether a query had any relevant
-citation:
-
-| Answer equivalence | Relevant citation: yes | Relevant citation: no | Total |
-| --- | ---: | ---: | ---: |
-| Yes | 17 | 8 | 25 |
-| Somewhat | 4 | 10 | 14 |
-| No | 1 | 1 | 2 |
+The citation-support judge rated the 41 cited chunks as **yes** for 31,
+**somewhat** for 4, and **no** for 11.
 
 Below we can see how the labels are distributed across the results.
 
@@ -254,8 +246,11 @@ Let's analysie more in depth how the two metrics interact with each other in the
 
 ![RAG answer-equivalence and relevant-citation Sankey diagram](results/imgs/rag_citation_vs_equivalence_sankey.png)
 
-A small number of irrelevant citations are associated to equivalent answers, while the rest is predominantly linked to somwhat relevant and not equivalent answers.
-After manual inspection, we notice that in the cases of equivalent answers with irrelevant citations, the cited source is typically part of the right document, but points to another chunk, while in the other cases the citation seems belonging to different sources.
+A significant number of irrelevant citations are associated to equivalent answers, while the rest is predominantly linked to somewhat relevant and not equivalent answers.
+After manual inspection, we observed that in the cases of equivalent answers with irrelevant citations, the cited source is typically part of the right document, but points to another chunk, while in the other cases the citation seems belonging to different sources.
+
+Not equivalent answers are associated to the default answer provided with insufficient information. This reflect the conservative behavior induced in the model via prompting. As a consequence we also observe cases were decides not to answer though having relevant citations in context. This should be investigated further.
+
 
 However, we should note that these are automated judge results on 41 queries, not a human-reviewed quality
 assessment. The sufficiency flag is self-reported by the answer agent, while
