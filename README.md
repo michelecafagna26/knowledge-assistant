@@ -285,6 +285,7 @@ The end2end latency of the system is ~8-10 seconds in average. However with long
 Therefore it requires further investigation
 - Validation results have informed development and should be treated as
   development results.
+- The self-check performed by the generator (`has_enough_information`) does not seem to aslway align with the presence of relevant information.
 
 ## Reproducing the results
 
