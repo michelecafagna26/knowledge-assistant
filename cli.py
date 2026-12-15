@@ -104,9 +104,13 @@ class RAGWorkflow:
             doc_id for doc_id in cited_doc_ids if doc_id not in context_by_id
         ]
         if unsupported_ids:
-            raise RuntimeError(
-                f"RAG agent cited documents that were not supplied: {unsupported_ids}"
+            answer = RAGAnswer(
+                answer="I don't have enough information to answer the question.",
+                has_enough_information=False,
+                cited_doc_id=None,
             )
+            sources = ()
+            return RAGQueryResult(answer=answer, sources=sources)
 
         sources = tuple(
             (doc_id, context_by_id[doc_id])

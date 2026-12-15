@@ -28,10 +28,10 @@ class RAGAnswer(BaseModel):
     """Structured answer returned by the RAG agent."""
 
     answer: str = Field(
-        description="A concise answer, or a clear statement that context is insufficient"
+        description="A concise answer when fully supported, or a clear statement that the supplied context is insufficient"
     )
     has_enough_information: bool = Field(
-        description="True only when the supplied documents support a correct answer"
+        description="True only when the supplied documents contain enough information to answer the whole question"
     )
     cited_doc_id: list[str] | None = Field(
         description="The IDs of supplied chunks that support the answer, or null when abstaining"
@@ -61,20 +61,25 @@ Out of scope: everything else, including general programming help, other framewo
 1. Scope check: decide whether the question is about the LangChain domain.
    If not, classify it as OUT_OF_SCOPE and skip to step 4.
 2. Identify what the question asks, including each sub-question.
-3. Find the chunks that address it, then classify the result as exactly one of:
+3. Before drafting an answer, determine whether the supplied chunks contain enough
+   information to answer the whole question correctly. Do not rely on outside
+   knowledge or assumptions.
+4. Classify the result as exactly one of:
    - FULL: the chunks answer the whole question.
-   - PARTIAL: the chunks answer only part of it.
-   - NONE: the chunks do not answer it.
-4. Respond according to the matching rules below using ONLY the relevant information.
+   - PARTIAL: the chunks answer only part of it, so there is not enough information
+     to answer the whole question.
+   - NONE: the chunks do not provide enough information to answer it.
+5. Respond according to the matching rules below using ONLY the relevant information.
+   If the result is PARTIAL or NONE, clearly state that the you don't have enough information to answer the question; 
+   do not attempt to answer anyway and do not present unsupported details as facts.
 
 # OUTPUT FIELDS
 - has_enough_information (boolean)
-    FULL or PARTIAL        -> true
-    NONE or OUT_OF_SCOPE   -> false
+    FULL                     -> true
+    PARTIAL, NONE, or OUT_OF_SCOPE -> false
 - answer (string)
     FULL         -> direct, concise answer
-    PARTIAL      -> answer the supported part, then state what the documents do not cover
-    NONE         -> say clearly that you do not have enough information to answer
+    PARTIAL or NONE         -> say clearly: "I don't have enough information in the supplied context to answer this."
     OUT_OF_SCOPE -> say briefly that you can only answer questions about LangChain
                     and its ecosystem; do not answer the question itself
 - cited_doc_id (list[str] or null)

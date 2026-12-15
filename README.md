@@ -207,9 +207,16 @@ We also experiment with `Alibaba-NLP/gte-reranker-modernbert-base` CrossEncoder.
 
 ## RAG answer and citation evaluation (test split)
 
+The prompt of the generator has been tuned on the validation, then we proceed to test.
+
 We generate answers using `gpt-6-luna` as generator. The model takes as input the top50 reranked document chunks.
 The agent produces a cited answer along with a flag `has_enough_information`, which is the agent's own assessment;
 and the list of `doc_id` cited.
+If the agent cites a document outside the supplied context, the generation script
+returns an insufficient-information response with no cited documents.
+
+When the information is insufficient or partial the agent in instructed to returns an insufficient-information response with no cited documents.
+ 
 
 We evaluate the results measuring the following metrics
 
@@ -321,8 +328,20 @@ uncalibrated reranker against its validation metrics.
 ## Run the RAG evaluation
 
 To generate RAG answers for the held-out test split, set `OPENAI_API_KEY` and
-run the test-only batch cell in `rag.ipynb`. It writes
-`results/rag_answers_test.parquet`. Then evaluate them with:
+run the test-answer generator:
+
+```bash
+uv run python scripts/generate_rag_test.py
+```
+
+The generator reads `results/llm_reranked_cohere_top100_test_with_confidence.parquet`,
+joins it with the test queries and corpus, and writes
+`results/rag_answers_test.parquet`. It uses the top 50 reranked non-`NR`
+documents as context and validates that every cited document was supplied.
+The reranked input, query, corpus, output, top-k count, and maximum
+concurrency can be overridden with CLI options.
+
+Then evaluate the answers with:
 
 ```bash
 uv run python scripts/evaluate_rag.py \
