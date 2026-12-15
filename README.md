@@ -16,6 +16,19 @@ The final configuration, is the result of extensive experimentation with a varie
 
 ## Interactive RAG CLI
 
+Install the dependencies
+
+```bash
+uv sync
+```
+
+The CLI requires `data/corpus.parquet` for document text and
+`results/faiss_indexes/cohere.index` for retrieval; both must be present at
+these paths.
+
+**Please download them from the link provided by email**
+
+
 From the repository root, set `COHERE_API_KEY` for retrieval and
 `OPENAI_API_KEY` for reranking and answer generation, then launch the terminal
 app:
@@ -23,10 +36,6 @@ app:
 ```bash
 uv run python cli.py
 ```
-
-The CLI requires `data/corpus.parquet` for document text and
-`results/faiss_indexes/cohere.index` for retrieval; both must be present at
-these paths. **You can download them from the link provided by email**
 
 Enter a LangChain question to retrieve and rerank context and generate a
 grounded answer. The multiline question box grows with its content; select
@@ -53,7 +62,7 @@ We use a val/test split of 80/20 on the query set, namely we use 162 for val and
 
 Tokens are the primary unit to measure query and document chunks lenghts (using tiktoen  `cl100k_base` tokenizer).
 
-We observe that queries have and average length of 460 tokens (standard deviation 539; maximum 3,631)
+We observe that queries have an average length of 460 tokens (standard deviation 539; maximum 3,631)
 The document chunks account for 1,060 tokens in average (standard deviation 745; maximum 2,039)
 
 For the full statistics see [1.analysis.ipynb](1.analysis.ipynb)
@@ -61,14 +70,16 @@ For the full statistics see [1.analysis.ipynb](1.analysis.ipynb)
 
 ## 1) Retrieval
 
-We ttest 3 different approaches:
+We test 3 different approaches:
 
 - **Sparse Retrieval, BM25**
 - **Dense Retrieval, Embeddings** (OpenAI and Cohere)
 - **Hybrid**, namely the combination of sparse and dense, leveraging  **Reciprocal Rank Fusion**.
 
 The experiments are run with `embed-v5.0-fast` from Cohere and OpenAI
-`text-embedding-3-small`, used via faiss-cpu. The choice is primarily driven by costs (the estimated cost to process the whole corpus with `text-embedding-3-large` was $80).
+`text-embedding-3-small`, used via faiss-cpu. 
+
+The choice for smaller models is primarily driven by costs (the estimated cost to process the whole corpus with `text-embedding-3-large` was $80).
 
 Retrieval is evaluated at k = 5, 10, 20, 50, 100, 150, and 200.
 
@@ -76,7 +87,7 @@ Two Reciprocal Rank Fusion variants combine BM25 with each embedding ranking.
 They use only the input ranks, take candidates from each method's top-200 list,
 and use the conventional RRF constant 60.
 
-Metrics use the relevance IDs in the query data:
+We evaluate the 5 setups on the following metrics:
 
 - **Recall@k**: fraction of judged relevant IDs retrieved in the top k.
 - **MRR@k**: mean reciprocal rank of the first relevant result, with zero for
@@ -90,18 +101,18 @@ Below you can see the final results of all the configurations across different c
 
 ![BM25, OpenAI, Cohere, and RRF validation metrics](results/imgs/rrf_method_comparison_val.png)
 
-RRF can sometimes outperform sparse and dense retrieval used separately. This is the case for RRF-OpenAI, which outperforms both of its counterparts. However, as shown in the figure, the **best configuration across all metrics is Cohere embeddings** used in isolation.
+RRF can sometimes outperform sparse and dense retrieval used separately. This is the case for RRF-OpenAI, which outperforms both of its counterparts. However, that's not the case for Cohere embeddings. As shown in the figure, the **best configuration across all metrics is Cohere embeddings** used in isolation, in fact in this setup combining BM25 predictions did not pushed the higher the performance.
 
 **Open weights models**
 
 Other models have been take into account, however they have been discarded for the following reasons:
-- `sentence-transformers/all-mpnet-base-v2`, good general purpose fast model; discarded as the allowed max input sequence is 128 tokens.
-- `google/gemma-300M`, powerful modern small embedding model, discarded as slow on my hardware. The approximate processing time for the cwhole orpus was ~4h on an NVIDIA GeForce RTX 4060 with 7GB VRAM.
+- `sentence-transformers/all-mpnet-base-v2`, good general purpose fast model; discarded as it is trained on a max input sequence of 128 tokens and truncates the inputs at 384 tokens, which is far lower than the average query and document chunk lengths.
+- `google/gemma-300M`, powerful modern small embedding model, however slow processing, on my hardware. The approximate processing time for the whole corpus was ~4h on an NVIDIA GeForce RTX 4060 with 7GB VRAM. Therefore it's been discarder primarily for practical reasons.
 
 ### Complete retrieval results at k = 100
 
-From the previous results we observe that the recall is monotic across k. However if we look the marginal improvement, we observe that it reaches it's peak at 100 and slowly dicreases.
-This suggest that increasing topk we gain progressively worse recall.
+From the previous results we observe that the recall is monotic across k. However if we look the marginal improvement, we observe that it reaches its peak at 100 to then slowly dicrease.
+This suggest that increasing topk we gains progressively less recall.
 Based on the results below we fix the optimal cuttoff for reranking at k=100. This works as good trade-off between recall increments and reranking sample size
 
 All rows below use the full 162-query validation set.
@@ -118,7 +129,7 @@ For the full results see [5.rrf.ipynb](5.rrf.ipynb.ipynb)
 
 ## 2) OpenAI Decisions Reranking results
 
-We decide to operate reranking with a decision model rather than tipical LLM reranker. Decision models are more efficent, still retaining the same capability of theri generative counterpars, producing a much higher througput, which keeps the end2end system overhead low. Morever, it naturaly adapts to the ranking problem when formulated as a multi-class classification task.
+We decide to operate reranking with a decision model rather than tipical LLM reranker. Decision models are more efficent, still retaining the same capability of their generative counterpars, producing a much higher througput, which keeps the end2end system overhead low. Morever, it naturaly adapts to the ranking problem when formulated as a multi-class classification task.
 
 The Decisions API reranker scores each Cohere top-100 candidate with ordered
 levels: 
@@ -128,12 +139,11 @@ levels:
 - 2 (relevant). 
 
 The returned score is probability-weighted and may be fractional. The run is complete for
-all 162 validation queries and scores 100 candidates per query:
+all 162 validation queries and scores 100 candidates per query.
+The decision model returns confidence scores, therefore also test adjusting the predictions by resetting  decisions with confidence below **0.5** to score zero, before resorting. We called these predictions `llm_rerank_calibrated`.
 
 The table compares Cohere, the uncalibrated Decisions reranker, and
-`llm_rerank_calibrated`. In the latest notebook run, candidates with Decisions
-confidence below **0.5** are reset to score 0 and the full list is re-sorted
-before metrics are calculated. Changes are relative to Cohere.
+`llm_rerank_calibrated`. Changes are relative to Cohere.
 
 | k | Metric | Cohere | Decisions reranked | Calibrated (0.5) | Δ reranked | Δ calibrated |
 | ---: | --- | ---: | ---: | ---: | ---: | ---: |
@@ -157,10 +167,11 @@ At k=100, recall is unchanged because reranking keeps the candidate set.
 The uncalibrated reranker improves recall through k=50 and improves MRR and MAP
 at every cutoff. Calibration yields higher MRR than uncalibrated reranking at
 all five cutoffs, but lower MAP at all five and lower recall at k=5 through 50;
-at k=50, calibrated recall (0.3876) is below Cohere (0.4110). The threshold
-reset 3,245 of 16,200 candidate scores (20.0%).  
+at k=50, calibrated recall (0.3876) is below Cohere (0.4110). 
 
-We also trying calibrating the prediction with the confidence score, namely marking as irrelevant positive prediciton with confidence lower than 0.5, however we observe a degradation of the performance, therefore teh winning configuratin is the full reranked setup.
+All in all, we observe calibration produces a degradation in performance, therefore the winning configuratin is the uncalibrated reranked setup.
+
+*Note: We show calibrated results only for the threshold 0.5 However we testeed the calibrated prediction in the range 0.2-0.7, with 0.1 step. All the configurations underperformed the uncalibrated setting*.
 
 ![Cohere versus Decisions retrieval metrics by top-k](results/imgs/llm_reranking_metrics_topk_val.png)
 
@@ -168,7 +179,7 @@ For the full results see [6.llm_reranking.ipynb](6.llm_reranking.ipynb)
 
 ### Held-out test split: Decisions reranked
 
-We validate the retrieved vs reranked result on the 41 held-out queries confirming the results optained in the validation set.
+We validate the benefit of reranking agains the retrieved result on the 41 held-out queries confirming the results obtained in the validation set.
 
 
 | k | Recall val | Recall test | MRR val | MRR test | MAP val | MAP test |
@@ -237,7 +248,7 @@ Let's analysie more in depth how the two metrics interact with each other in the
 ![RAG answer-equivalence and relevant-citation Sankey diagram](results/imgs/rag_citation_vs_equivalence_sankey.png)
 
 A small number of irrelevant citations are associated to equivalent answers, while the rest is predominantly linked to somwhat relevant and not equivalent answers.
-After manual inspection, we notice that the case of equivalent answers with irrelevant citations, the cited source is typically part of the right document, but points to another chunk, while in the other cases the citation seems belonging to different sources.
+After manual inspection, we notice that in the cases of equivalent answers with irrelevant citations, the cited source is typically part of the right document, but points to another chunk, while in the other cases the citation seems belonging to different sources.
 
 However, we should note that these are automated judge results on 41 queries, not a human-reviewed quality
 assessment. The sufficiency flag is self-reported by the answer agent, while
@@ -253,7 +264,7 @@ More all examples computed on the test set see: `results/rag_evaluation_test.par
 
 ## Final Architecture
 
-Below we show a schema of the end2end architecture of the Lngchain assistant.
+Below we show a schema of the end2end architecture of the Langchain assistant.
 
 We gate the system with another decision model which acts as **guardrail** to quickly catch out-of-scope questions and preventing wasteful computation. At the bottom of the schema, there's an estimate of the execution required by each component. The slowest component is the LLM which generates the final answer, while the rest of the pipeline can be run in 1-2 seconds. This also motivates the the choice for the final number of document passed to the LLM context after reranking, which is set to 50.
 This choice has been made taking into account, the context size consumed by the document chunks (estimated 1k tokens in average), average number of relevant documents per query (~ 30) in relation to LLM latency.
@@ -270,11 +281,8 @@ The end2end latency of the system is ~8-10 seconds in average. However with long
   results have not been independently reviewed by human evaluators.
 - The LLM tend to cite few document chunks (1 or 2), this is in contrast to the number of relevant chunks in the test set. 
 Therefore it requires further investigation
-- Latency under production load and user satisfaction have not been measured.
 - Validation results have informed development and should be treated as
-  development results. For retrieval, the test split comparison covers only
-  the uncalibrated Decisions reranker; other retrieval methods do not yet have
-  a reported test comparison.
+  development results.
 
 ## Reproducing the results
 
@@ -341,7 +349,7 @@ concurrency defaults to 50.
 - RRF metrics: `results/rrf_openai_metrics_val.parquet`,
   `results/rrf_cohere_metrics_val.parquet`, and
   `results/rrf_method_comparison_val.parquet`.
-- Retrieval plots: `results/imgs/`.
+- Plots: `results/imgs/`.
 - Decisions rankings and metrics:
   `results/llm_reranked_cohere_top100_val_with_confidence.parquet` and
   `results/llm_reranked_metrics_topk_val.parquet`.
